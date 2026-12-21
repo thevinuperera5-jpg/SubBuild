@@ -2,7 +2,7 @@ import {
   DesktopVideoAdapter,
   type DesktopMediaBridge,
   type DesktopProbeResult,
-} from '@subly/media';
+} from '@subly/video-engine';
 
 export interface TauriInvokeFn {
   <T>(cmd: string, args?: Record<string, unknown>): Promise<T>;

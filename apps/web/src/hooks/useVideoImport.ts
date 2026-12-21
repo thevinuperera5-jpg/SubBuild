@@ -4,14 +4,14 @@ import {
   type VideoImportStatus,
   type VideoMetadata,
   createVideoImportError,
-} from '@subly/core';
+} from '@subly/shared';
 import {
   BrowserVideoAdapter,
   type ImportedVideoHandle,
   type VideoImportAdapter,
   VideoImportException,
   type VideoImportInput,
-} from '@subly/media';
+} from '@subly/video-engine';
 
 export interface UseVideoImportOptions {
   adapter?: VideoImportAdapter;
@@ -67,7 +67,6 @@ export function useVideoImport(
 
   const importInput = useCallback(
     async (input: VideoImportInput) => {
-      // Cancel any in-flight import before starting a new one.
       abortControllerRef.current?.abort();
       const controller = new AbortController();
       abortControllerRef.current = controller;
@@ -90,8 +89,6 @@ export function useVideoImport(
           return;
         }
 
-        // Dispose previous video handle only after the replacement succeeds,
-        // or if we already had one, ensure zero leaked object URLs.
         disposeActiveHandle();
         activeHandleRef.current = handle;
 
