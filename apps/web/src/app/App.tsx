@@ -1,11 +1,17 @@
 import * as React from 'react';
+import type { VideoMetadata } from '@subly/shared';
 import { VideoImport } from '../features/video-import/VideoImport.js';
+import { VideoPlayer } from '../features/video-player/VideoPlayer.js';
 
 export function App(): React.ReactElement {
+  const [activeVideo, setActiveVideo] = React.useState<VideoMetadata | null>(
+    null
+  );
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <header className="border-b border-zinc-800/80 bg-zinc-950/80 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-4 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 font-bold text-white">
               S
@@ -22,8 +28,12 @@ export function App(): React.ReactElement {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-        <VideoImport />
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        <VideoPlayer video={activeVideo} />
+        <VideoImport
+          onVideoImported={setActiveVideo}
+          onVideoCleared={() => setActiveVideo(null)}
+        />
       </main>
     </div>
   );

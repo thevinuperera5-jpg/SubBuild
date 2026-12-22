@@ -1,20 +1,20 @@
 import * as React from 'react';
 import { cn } from '../utils/cn.js';
 
-export function Card({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>): React.ReactElement {
-  return (
-    <div
-      className={cn(
-        'rounded-xl border border-zinc-800 bg-zinc-900/70 text-zinc-100 shadow-lg backdrop-blur-sm',
-        className
-      )}
-      {...props}
-    />
-  );
-}
+export const Card = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>(({ className, ...props }, ref) => (
+  <div
+    ref={ref}
+    className={cn(
+      'rounded-xl border border-zinc-800 bg-zinc-900/70 text-zinc-100 shadow-lg backdrop-blur-sm',
+      className
+    )}
+    {...props}
+  />
+));
+Card.displayName = 'Card';
 
 export function CardHeader({
   className,
