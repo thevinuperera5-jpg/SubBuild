@@ -25,6 +25,21 @@ export const VideoSourceTypeSchema = z.enum(['browser-file', 'desktop-path']);
 
 export type VideoSourceType = z.infer<typeof VideoSourceTypeSchema>;
 
+export const AudioTrackInfoSchema = z.object({
+  index: z.number().int().nonnegative(),
+  streamIndex: z.number().int().nonnegative().nullable().default(null),
+  codec: z.string().nullable().default(null),
+  sampleRateHz: z.number().int().positive().nullable().default(null),
+  channels: z.number().int().positive().nullable().default(null),
+  channelLayout: z.string().nullable().default(null),
+  language: z.string().nullable().default(null),
+  title: z.string().nullable().default(null),
+  bitrateBps: z.number().int().nonnegative().nullable().default(null),
+  isDefault: z.boolean().default(false),
+});
+
+export type AudioTrackInfo = z.infer<typeof AudioTrackInfoSchema>;
+
 export const VideoMetadataSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -35,6 +50,12 @@ export const VideoMetadataSchema = z.object({
   durationSeconds: z.number().nonnegative().nullable(),
   width: z.number().int().nonnegative().nullable(),
   height: z.number().int().nonnegative().nullable(),
+  frameRate: z.number().positive().nullable().default(null),
+  videoCodec: z.string().nullable().default(null),
+  bitrateBps: z.number().int().nonnegative().nullable().default(null),
+  hasAudio: z.boolean().nullable().default(null),
+  audioTrackCount: z.number().int().nonnegative().default(0),
+  audioTracks: z.array(AudioTrackInfoSchema).default([]),
   codecSupport: CodecSupportStatusSchema,
   codecWarning: z.string().nullable(),
   sourceType: VideoSourceTypeSchema,

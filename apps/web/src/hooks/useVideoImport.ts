@@ -15,7 +15,7 @@ import {
 
 export interface UseVideoImportOptions {
   adapter?: VideoImportAdapter;
-  onVideoImported?: (metadata: VideoMetadata) => void;
+  onVideoImported?: (metadata: VideoMetadata, input: VideoImportInput) => void;
   onVideoCleared?: () => void;
 }
 
@@ -94,7 +94,7 @@ export function useVideoImport(
 
         setVideo(handle.metadata);
         setStatus('ready');
-        options.onVideoImported?.(handle.metadata);
+        options.onVideoImported?.(handle.metadata, input);
       } catch (err) {
         if (!mountedRef.current || abortControllerRef.current !== controller) {
           return;
