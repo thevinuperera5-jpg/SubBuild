@@ -1,4 +1,7 @@
 import {
+  DesktopAudioExtractor,
+  type DesktopAudioBridge,
+  type DesktopAudioExtractionResponse,
   DesktopVideoAdapter,
   type DesktopMediaBridge,
   type DesktopProbeResult,
@@ -28,10 +31,42 @@ export function createTauriMediaBridge(
   };
 }
 
+export function createTauriAudioBridge(
+  invoke: TauriInvokeFn
+): DesktopAudioBridge {
+  return {
+    async extractAudioFromVideo(params) {
+      return invoke<DesktopAudioExtractionResponse>(
+        'extract_audio_from_video',
+        {
+          jobId: params.jobId,
+          filePath: params.filePath,
+          options: params.options,
+          outputFileName: params.outputFileName,
+        }
+      );
+    },
+    async cancelAudioExtraction(jobId) {
+      await invoke<void>('cancel_audio_extraction', { jobId });
+    },
+    async cleanupTempAudio(filePath) {
+      await invoke<void>('cleanup_temp_audio', { filePath });
+    },
+  };
+}
+
 export function createDesktopVideoAdapter(
   invoke: TauriInvokeFn
 ): DesktopVideoAdapter {
   return new DesktopVideoAdapter({
     bridge: createTauriMediaBridge(invoke),
+  });
+}
+
+export function createDesktopAudioExtractor(
+  invoke: TauriInvokeFn
+): DesktopAudioExtractor {
+  return new DesktopAudioExtractor({
+    bridge: createTauriAudioBridge(invoke),
   });
 }

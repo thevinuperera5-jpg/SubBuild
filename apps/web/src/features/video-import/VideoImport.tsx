@@ -39,7 +39,10 @@ import { useVideoImport } from '../../hooks/useVideoImport.js';
 
 export interface VideoImportProps {
   adapter?: VideoImportAdapter;
-  onVideoImported?: (metadata: VideoMetadata) => void;
+  onVideoImported?: (
+    metadata: VideoMetadata,
+    input: import('@subly/video-engine').VideoImportInput
+  ) => void;
   onVideoCleared?: () => void;
   onPickDesktopFile?: () => Promise<string | null>;
   className?: string;

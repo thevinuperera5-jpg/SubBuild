@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  AudioTrackInfoSchema,
   type VideoMetadata,
   createVideoImportError,
 } from '@subly/shared';
@@ -21,11 +22,16 @@ export const DesktopProbeResultSchema = z.object({
   durationSeconds: z.number().nonnegative().nullable(),
   width: z.number().int().nonnegative().nullable(),
   height: z.number().int().nonnegative().nullable(),
+  frameRate: z.number().positive().nullable().default(null),
+  videoCodec: z.string().nullable().default(null),
+  bitrateBps: z.number().int().nonnegative().nullable().default(null),
+  hasAudio: z.boolean().nullable().default(null),
+  audioTracks: z.array(AudioTrackInfoSchema).default([]),
   codecSupported: z.boolean(),
   codecWarning: z.string().nullable().default(null),
 });
 
-export type DesktopProbeResult = z.infer<typeof DesktopProbeResultSchema>;
+export type DesktopProbeResult = z.input<typeof DesktopProbeResultSchema>;
 
 export interface DesktopMediaBridge {
   probeVideoMetadata: (
@@ -133,6 +139,12 @@ export class DesktopVideoAdapter implements VideoImportAdapter {
       durationSeconds: parsedProbe.data.durationSeconds,
       width: parsedProbe.data.width,
       height: parsedProbe.data.height,
+      frameRate: parsedProbe.data.frameRate,
+      videoCodec: parsedProbe.data.videoCodec,
+      bitrateBps: parsedProbe.data.bitrateBps,
+      hasAudio: parsedProbe.data.hasAudio,
+      audioTrackCount: parsedProbe.data.audioTracks.length,
+      audioTracks: parsedProbe.data.audioTracks,
       codecSupport: parsedProbe.data.codecSupported
         ? 'supported'
         : 'unsupported_codec',

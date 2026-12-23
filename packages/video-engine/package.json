@@ -13,6 +13,8 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "@subly/shared": "workspace:*",
     "zod": "^3.24.2"
   },
