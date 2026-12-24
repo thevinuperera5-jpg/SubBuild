@@ -19,6 +19,8 @@ export interface UseVideoPlaybackOptions {
   video: VideoMetadata | null;
   convertDesktopFileSrc?: (filePath: string) => string;
   frameRate?: number;
+  onTimeUpdateMs?: (timeMs: number) => void;
+  seekRequest?: { timeMs: number; nonce: number } | null;
 }
 
 export interface UseVideoPlaybackResult {
@@ -78,12 +80,20 @@ const INITIAL_STATE: VideoPlaybackState = {
 export function useVideoPlayback(
   options: UseVideoPlaybackOptions
 ): UseVideoPlaybackResult {
-  const { video, convertDesktopFileSrc, frameRate = 30 } = options;
+  const {
+    video,
+    convertDesktopFileSrc,
+    frameRate = 30,
+    onTimeUpdateMs,
+    seekRequest,
+  } = options;
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const isScrubbingRef = useRef(false);
   const lastNonZeroVolumeRef = useRef(1);
+  const onTimeUpdateMsRef = useRef(onTimeUpdateMs);
+  onTimeUpdateMsRef.current = onTimeUpdateMs;
 
   const source = useMemo(
     () =>
@@ -208,6 +218,7 @@ export function useVideoPlayback(
     const onTimeUpdate = (): void => {
       if (isScrubbingRef.current) return;
       const currentTime = Number.isFinite(el.currentTime) ? el.currentTime : 0;
+      onTimeUpdateMsRef.current?.(Math.round(currentTime * 1000));
       setState((prev) => ({
         ...prev,
         currentTime,
@@ -348,6 +359,7 @@ export function useVideoPlayback(
           : state.duration;
       const clamped = clampSeekTime(timeSeconds, duration);
       el.currentTime = clamped;
+      onTimeUpdateMsRef.current?.(Math.round(clamped * 1000));
       setState((prev) => ({
         ...prev,
         currentTime: clamped,
@@ -474,6 +486,12 @@ export function useVideoPlayback(
   const dismissError = useCallback((): void => {
     setState((prev) => ({ ...prev, error: null }));
   }, []);
+
+  useEffect(() => {
+    if (seekRequest) {
+      seek(seekRequest.timeMs / 1000);
+    }
+  }, [seekRequest, seek]);
 
   return {
     videoRef,

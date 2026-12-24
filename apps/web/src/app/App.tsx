@@ -1,9 +1,12 @@
 import * as React from 'react';
 import type { VideoMetadata } from '@subly/shared';
+import { findActiveCuesAtTime } from '@subly/subtitle-core';
 import type { VideoImportInput } from '@subly/video-engine';
 import { AudioExtractionPanel } from '../features/audio-extraction/AudioExtractionPanel.js';
+import { SubtitleEditor } from '../features/subtitle-editor/SubtitleEditor.js';
 import { VideoImport } from '../features/video-import/VideoImport.js';
 import { VideoPlayer } from '../features/video-player/VideoPlayer.js';
+import { selectActiveTrack, useSubtitleStore } from '../stores/subtitle-store.js';
 
 export function App(): React.ReactElement {
   const [activeVideo, setActiveVideo] = React.useState<VideoMetadata | null>(
@@ -12,6 +15,26 @@ export function App(): React.ReactElement {
   const [activeInput, setActiveInput] = React.useState<VideoImportInput | null>(
     null
   );
+
+  const activeTrack = useSubtitleStore(selectActiveTrack);
+  const playbackTimeMs = useSubtitleStore((s) => s.playbackTimeMs);
+  const subtitlesVisible = useSubtitleStore((s) => s.subtitlesVisible);
+  const seekRequest = useSubtitleStore((s) => s.seekRequest);
+  const setPlaybackTimeMs = useSubtitleStore((s) => s.setPlaybackTimeMs);
+  const toggleSubtitlesVisible = useSubtitleStore(
+    (s) => s.toggleSubtitlesVisible
+  );
+  const attachVideo = useSubtitleStore((s) => s.attachVideo);
+  const checkForRecovery = useSubtitleStore((s) => s.checkForRecovery);
+
+  React.useEffect(() => {
+    void checkForRecovery();
+  }, [checkForRecovery]);
+
+  const activeCues = React.useMemo(() => {
+    if (!activeTrack.visible || !subtitlesVisible) return [];
+    return findActiveCuesAtTime(activeTrack.cues, playbackTimeMs);
+  }, [activeTrack.cues, activeTrack.visible, subtitlesVisible, playbackTimeMs]);
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -34,15 +57,26 @@ export function App(): React.ReactElement {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
-        <VideoPlayer video={activeVideo} />
+        <VideoPlayer
+          video={activeVideo}
+          activeCues={activeCues}
+          subtitleStyling={activeTrack.styling}
+          subtitlesVisible={subtitlesVisible}
+          onToggleSubtitles={toggleSubtitlesVisible}
+          onTimeUpdateMs={setPlaybackTimeMs}
+          seekRequest={seekRequest}
+        />
+        <SubtitleEditor />
         <VideoImport
           onVideoImported={(metadata, input) => {
             setActiveVideo(metadata);
             setActiveInput(input);
+            attachVideo(metadata);
           }}
           onVideoCleared={() => {
             setActiveVideo(null);
             setActiveInput(null);
+            attachVideo(null);
           }}
         />
         <AudioExtractionPanel video={activeVideo} videoInput={activeInput} />

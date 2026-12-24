@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Subtitles,
   Volume2,
   VolumeX,
   X,
@@ -20,6 +21,7 @@ import {
   type VideoMetadata,
   formatPlaybackTime,
 } from '@subly/shared';
+import type { SubtitleCue, SubtitleStyling } from '@subly/subtitle-core';
 import {
   Alert,
   AlertDescription,
@@ -37,12 +39,24 @@ import { useVideoPlayback } from '../../hooks/useVideoPlayback.js';
 export interface VideoPlayerProps {
   video: VideoMetadata | null;
   convertDesktopFileSrc?: (filePath: string) => string;
+  activeCues?: readonly SubtitleCue[];
+  subtitleStyling?: SubtitleStyling;
+  subtitlesVisible?: boolean;
+  onToggleSubtitles?: () => void;
+  onTimeUpdateMs?: (timeMs: number) => void;
+  seekRequest?: { timeMs: number; nonce: number } | null;
   className?: string;
 }
 
 export function VideoPlayer({
   video,
   convertDesktopFileSrc,
+  activeCues,
+  subtitleStyling,
+  subtitlesVisible = true,
+  onToggleSubtitles,
+  onTimeUpdateMs,
+  seekRequest,
   className,
 }: VideoPlayerProps): React.ReactElement {
   const {
@@ -64,6 +78,8 @@ export function VideoPlayer({
   } = useVideoPlayback({
     video,
     ...(convertDesktopFileSrc ? { convertDesktopFileSrc } : {}),
+    ...(onTimeUpdateMs ? { onTimeUpdateMs } : {}),
+    ...(seekRequest !== undefined ? { seekRequest } : {}),
   });
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
@@ -235,6 +251,36 @@ export function VideoPlayer({
                 className="h-9 w-9 animate-spin text-indigo-400"
                 aria-hidden="true"
               />
+            </div>
+          )}
+
+          {subtitlesVisible && activeCues && activeCues.length > 0 && (
+            <div
+              data-testid="video-subtitle-overlay"
+              className={cn(
+                'pointer-events-none absolute inset-x-4 flex flex-col items-center gap-1 text-center',
+                subtitleStyling?.position === 'top'
+                  ? 'top-5'
+                  : subtitleStyling?.position === 'middle'
+                    ? 'top-1/2 -translate-y-1/2'
+                    : 'bottom-6'
+              )}
+            >
+              {activeCues.map((cue) => (
+                <p
+                  key={cue.id}
+                  style={{
+                    color: subtitleStyling?.textColor ?? '#ffffff',
+                    fontSize: subtitleStyling?.fontSizePx
+                      ? `${subtitleStyling.fontSizePx}px`
+                      : undefined,
+                    backgroundColor: 'rgba(0, 0, 0, 0.72)',
+                  }}
+                  className="max-w-3xl whitespace-pre-line rounded-md px-3 py-1.5 text-base font-medium leading-snug text-white shadow-lg sm:text-lg"
+                >
+                  {cue.text}
+                </p>
+              ))}
             </div>
           )}
 
@@ -418,6 +464,21 @@ export function VideoPlayer({
                 ))}
               </select>
             </label>
+
+            {onToggleSubtitles && (
+              <Button
+                variant={subtitlesVisible ? 'secondary' : 'ghost'}
+                size="icon"
+                onClick={onToggleSubtitles}
+                aria-label={
+                  subtitlesVisible ? 'Hide subtitles' : 'Show subtitles'
+                }
+                title={subtitlesVisible ? 'Hide subtitles' : 'Show subtitles'}
+                data-testid="video-subtitles-toggle"
+              >
+                <Subtitles className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            )}
 
             <Button
               variant="ghost"

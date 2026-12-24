@@ -11,12 +11,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@subly/project-manager": "workspace:*",
     "@subly/shared": "workspace:*",
+    "@subly/subtitle-core": "workspace:*",
     "@subly/ui": "workspace:*",
     "@subly/video-engine": "workspace:*",
     "lucide-react": "^0.487.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "zustand": "^5.0.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.3",
