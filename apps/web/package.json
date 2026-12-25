@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@subly/export-engine": "workspace:*",
     "@subly/project-manager": "workspace:*",
     "@subly/shared": "workspace:*",
     "@subly/subtitle-core": "workspace:*",

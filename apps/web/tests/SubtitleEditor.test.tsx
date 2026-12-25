@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubtitleEditor } from '../src/features/subtitle-editor/SubtitleEditor.js';
 import { VideoPlayer } from '../src/features/video-player/VideoPlayer.js';
 import { useSubtitleStore } from '../src/stores/subtitle-store.js';
@@ -9,6 +9,14 @@ describe('SubtitleEditor & playback synchronization', () => {
     if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
       localStorage.clear();
     }
+    Object.defineProperty(HTMLMediaElement.prototype, 'load', {
+      configurable: true,
+      value: vi.fn(),
+    });
+    Object.defineProperty(HTMLMediaElement.prototype, 'pause', {
+      configurable: true,
+      value: vi.fn(),
+    });
     useSubtitleStore.getState().resetStoreForTests();
   });
 
@@ -80,7 +88,9 @@ describe('SubtitleEditor & playback synchronization', () => {
 
     render(<SubtitleEditor />);
 
-    useSubtitleStore.getState().setPlaybackTimeMs(4500);
+    act(() => {
+      useSubtitleStore.getState().setPlaybackTimeMs(4500);
+    });
     expect(screen.getByTestId('subtitle-cue-row-1')).toHaveAttribute(
       'data-active',
       'true'

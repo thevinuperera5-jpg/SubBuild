@@ -36,11 +36,18 @@ import {
 } from '@subly/ui';
 import { useVideoPlayback } from '../../hooks/useVideoPlayback.js';
 
+export interface StyledSubtitleLayer {
+  trackId: string;
+  cues: readonly SubtitleCue[];
+  styling: SubtitleStyling;
+}
+
 export interface VideoPlayerProps {
   video: VideoMetadata | null;
   convertDesktopFileSrc?: (filePath: string) => string;
   activeCues?: readonly SubtitleCue[];
   subtitleStyling?: SubtitleStyling;
+  overlayTracks?: readonly StyledSubtitleLayer[];
   subtitlesVisible?: boolean;
   onToggleSubtitles?: () => void;
   onTimeUpdateMs?: (timeMs: number) => void;
@@ -48,11 +55,66 @@ export interface VideoPlayerProps {
   className?: string;
 }
 
+function hexToRgba(hex: string, alpha: number): string {
+  const cleaned = hex.trim().replace(/^#/, '');
+  const full =
+    cleaned.length === 3
+      ? cleaned
+          .split('')
+          .map((c) => `${c}${c}`)
+          .join('')
+      : cleaned.padEnd(6, '0').slice(0, 6);
+  const r = parseInt(full.slice(0, 2), 16) || 0;
+  const g = parseInt(full.slice(2, 4), 16) || 0;
+  const b = parseInt(full.slice(4, 6), 16) || 0;
+  return `rgba(${r}, ${g}, ${b}, ${Math.min(1, Math.max(0, alpha))})`;
+}
+
+function buildTextShadow(s: SubtitleStyling): string | undefined {
+  const shadows: string[] = [];
+  if (s.outlineThicknessPx > 0) {
+    const t = s.outlineThicknessPx;
+    const c = s.outlineColor;
+    shadows.push(
+      `${-t}px ${-t}px 0 ${c}`,
+      `${t}px ${-t}px 0 ${c}`,
+      `${-t}px ${t}px 0 ${c}`,
+      `${t}px ${t}px 0 ${c}`
+    );
+  }
+  if (s.shadowIntensity > 0) {
+    const blur = Math.round(s.shadowIntensity * 8);
+    const offset = Math.max(1, Math.round(s.shadowIntensity * 3));
+    shadows.push(
+      `0 ${offset}px ${blur}px ${hexToRgba(s.shadowColor, s.shadowIntensity)}`
+    );
+  }
+  return shadows.length > 0 ? shadows.join(', ') : undefined;
+}
+
+function getFontWeightValue(
+  weight: SubtitleStyling['fontWeight']
+): React.CSSProperties['fontWeight'] {
+  switch (weight) {
+    case 'normal':
+      return 400;
+    case 'medium':
+      return 500;
+    case 'semibold':
+      return 600;
+    case 'bold':
+      return 700;
+    case 'extrabold':
+      return 800;
+  }
+}
+
 export function VideoPlayer({
   video,
   convertDesktopFileSrc,
   activeCues,
   subtitleStyling,
+  overlayTracks,
   subtitlesVisible = true,
   onToggleSubtitles,
   onTimeUpdateMs,
@@ -254,35 +316,130 @@ export function VideoPlayer({
             </div>
           )}
 
-          {subtitlesVisible && activeCues && activeCues.length > 0 && (
-            <div
-              data-testid="video-subtitle-overlay"
-              className={cn(
-                'pointer-events-none absolute inset-x-4 flex flex-col items-center gap-1 text-center',
-                subtitleStyling?.position === 'top'
-                  ? 'top-5'
-                  : subtitleStyling?.position === 'middle'
-                    ? 'top-1/2 -translate-y-1/2'
-                    : 'bottom-6'
-              )}
-            >
-              {activeCues.map((cue) => (
-                <p
-                  key={cue.id}
-                  style={{
-                    color: subtitleStyling?.textColor ?? '#ffffff',
-                    fontSize: subtitleStyling?.fontSizePx
-                      ? `${subtitleStyling.fontSizePx}px`
-                      : undefined,
-                    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-                  }}
-                  className="max-w-3xl whitespace-pre-line rounded-md px-3 py-1.5 text-base font-medium leading-snug text-white shadow-lg sm:text-lg"
-                >
-                  {cue.text}
-                </p>
-              ))}
-            </div>
-          )}
+          {subtitlesVisible &&
+            (() => {
+              const layers: StyledSubtitleLayer[] =
+                overlayTracks && overlayTracks.length > 0
+                  ? overlayTracks.filter((l) => l.cues.length > 0)
+                  : activeCues && activeCues.length > 0 && subtitleStyling
+                    ? [
+                        {
+                          trackId: 'default',
+                          cues: activeCues,
+                          styling: subtitleStyling,
+                        },
+                      ]
+                    : activeCues && activeCues.length > 0
+                      ? [
+                          {
+                            trackId: 'default',
+                            cues: activeCues,
+                            styling: {
+                              fontFamily:
+                                'Inter, "Noto Sans Sinhala", "Noto Sans Tamil", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", system-ui, sans-serif',
+                              fontSizePx: 22,
+                              fontWeight: 'medium',
+                              italic: false,
+                              underline: false,
+                              textAlign: 'center',
+                              letterSpacingPx: 0,
+                              lineHeight: 1.35,
+                              textColor: '#ffffff',
+                              outlineColor: '#000000',
+                              outlineThicknessPx: 2,
+                              shadowColor: '#000000',
+                              shadowIntensity: 0.65,
+                              backgroundColor: '#000000',
+                              backgroundOpacity: 0.72,
+                              position: 'bottom',
+                              horizontalAlign: 'center',
+                              verticalAlign: 'bottom',
+                              customXPercent: 50,
+                              customYPercent: 88,
+                              safeMarginXPercent: 5,
+                              safeMarginYPercent: 6,
+                            },
+                          },
+                        ]
+                      : [];
+
+              if (layers.length === 0) return null;
+
+              return layers.map((layer) => {
+                const s = layer.styling;
+                const effectiveVertical =
+                  s.position === 'top' ||
+                  s.position === 'middle' ||
+                  s.position === 'bottom'
+                    ? s.position
+                    : s.verticalAlign;
+
+                const containerStyle: React.CSSProperties =
+                  s.position === 'custom'
+                    ? {
+                        left: `${s.customXPercent}%`,
+                        top: `${s.customYPercent}%`,
+                        transform: 'translate(-50%, -50%)',
+                        paddingLeft: `${s.safeMarginXPercent}%`,
+                        paddingRight: `${s.safeMarginXPercent}%`,
+                      }
+                    : {
+                        left: 0,
+                        right: 0,
+                        paddingLeft: `${s.safeMarginXPercent}%`,
+                        paddingRight: `${s.safeMarginXPercent}%`,
+                        ...(effectiveVertical === 'top'
+                          ? { top: `${s.safeMarginYPercent}%` }
+                          : effectiveVertical === 'middle'
+                            ? { top: '50%', transform: 'translateY(-50%)' }
+                            : { bottom: `${s.safeMarginYPercent}%` }),
+                      };
+
+                const alignItems =
+                  s.horizontalAlign === 'left'
+                    ? 'items-start'
+                    : s.horizontalAlign === 'right'
+                      ? 'items-end'
+                      : 'items-center';
+
+                return (
+                  <div
+                    key={layer.trackId}
+                    data-testid="video-subtitle-overlay"
+                    style={containerStyle}
+                    className={cn(
+                      'pointer-events-none absolute flex flex-col gap-1',
+                      alignItems
+                    )}
+                  >
+                    {layer.cues.map((cue) => (
+                      <p
+                        key={cue.id}
+                        style={{
+                          fontFamily: s.fontFamily,
+                          fontSize: `${s.fontSizePx}px`,
+                          fontWeight: getFontWeightValue(s.fontWeight),
+                          fontStyle: s.italic ? 'italic' : 'normal',
+                          textDecoration: s.underline ? 'underline' : 'none',
+                          textAlign: s.textAlign,
+                          letterSpacing: `${s.letterSpacingPx}px`,
+                          lineHeight: s.lineHeight,
+                          color: s.textColor,
+                          backgroundColor: hexToRgba(
+                            s.backgroundColor,
+                            s.backgroundOpacity
+                          ),
+                          textShadow: buildTextShadow(s),
+                        }}
+                        className="max-w-3xl whitespace-pre-line rounded-md px-3 py-1.5"
+                      >
+                        {cue.text}
+                      </p>
+                    ))}
+                  </div>
+                );
+              });
+            })()}
 
           {state.error && (
             <div

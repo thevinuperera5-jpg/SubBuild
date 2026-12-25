@@ -4,9 +4,13 @@ import { findActiveCuesAtTime } from '@subly/subtitle-core';
 import type { VideoImportInput } from '@subly/video-engine';
 import { AudioExtractionPanel } from '../features/audio-extraction/AudioExtractionPanel.js';
 import { SubtitleEditor } from '../features/subtitle-editor/SubtitleEditor.js';
+import { SubtitleStylingPanel } from '../features/subtitle-styling/SubtitleStylingPanel.js';
 import { VideoImport } from '../features/video-import/VideoImport.js';
-import { VideoPlayer } from '../features/video-player/VideoPlayer.js';
-import { selectActiveTrack, useSubtitleStore } from '../stores/subtitle-store.js';
+import {
+  type StyledSubtitleLayer,
+  VideoPlayer,
+} from '../features/video-player/VideoPlayer.js';
+import { useSubtitleStore } from '../stores/subtitle-store.js';
 
 export function App(): React.ReactElement {
   const [activeVideo, setActiveVideo] = React.useState<VideoMetadata | null>(
@@ -16,7 +20,7 @@ export function App(): React.ReactElement {
     null
   );
 
-  const activeTrack = useSubtitleStore(selectActiveTrack);
+  const tracks = useSubtitleStore((s) => s.project.tracks);
   const playbackTimeMs = useSubtitleStore((s) => s.playbackTimeMs);
   const subtitlesVisible = useSubtitleStore((s) => s.subtitlesVisible);
   const seekRequest = useSubtitleStore((s) => s.seekRequest);
@@ -31,10 +35,17 @@ export function App(): React.ReactElement {
     void checkForRecovery();
   }, [checkForRecovery]);
 
-  const activeCues = React.useMemo(() => {
-    if (!activeTrack.visible || !subtitlesVisible) return [];
-    return findActiveCuesAtTime(activeTrack.cues, playbackTimeMs);
-  }, [activeTrack.cues, activeTrack.visible, subtitlesVisible, playbackTimeMs]);
+  const overlayTracks: StyledSubtitleLayer[] = React.useMemo(() => {
+    if (!subtitlesVisible) return [];
+    return tracks
+      .filter((t) => t.visible)
+      .map((t) => ({
+        trackId: t.id,
+        cues: findActiveCuesAtTime(t.cues, playbackTimeMs),
+        styling: t.styling,
+      }))
+      .filter((layer) => layer.cues.length > 0);
+  }, [tracks, subtitlesVisible, playbackTimeMs]);
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -59,14 +70,14 @@ export function App(): React.ReactElement {
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
         <VideoPlayer
           video={activeVideo}
-          activeCues={activeCues}
-          subtitleStyling={activeTrack.styling}
+          overlayTracks={overlayTracks}
           subtitlesVisible={subtitlesVisible}
           onToggleSubtitles={toggleSubtitlesVisible}
           onTimeUpdateMs={setPlaybackTimeMs}
           seekRequest={seekRequest}
         />
         <SubtitleEditor />
+        <SubtitleStylingPanel />
         <VideoImport
           onVideoImported={(metadata, input) => {
             setActiveVideo(metadata);
