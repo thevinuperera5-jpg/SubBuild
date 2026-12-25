@@ -2,6 +2,8 @@ import {
   DEFAULT_SUBTITLE_STYLING,
   type SubtitleCue,
   type SubtitleFormat,
+  type SubtitleStyling,
+  SubtitleStylingSchema,
   type SubtitleTrack,
   SubtitleTrackSchema,
   type SubtitleTrackType,
@@ -105,4 +107,19 @@ export function deleteTrack(
     return [...tracks];
   }
   return tracks.filter((t) => t.id !== trackId);
+}
+
+export function updateTrackStyling(
+  tracks: readonly SubtitleTrack[],
+  trackId: string,
+  patch: Partial<SubtitleStyling>
+): SubtitleTrack[] {
+  return tracks.map((t) => {
+    if (t.id !== trackId) return t;
+    const nextStyling = SubtitleStylingSchema.parse({
+      ...t.styling,
+      ...patch,
+    });
+    return { ...t, styling: nextStyling };
+  });
 }

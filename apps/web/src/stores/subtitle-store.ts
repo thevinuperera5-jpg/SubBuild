@@ -9,12 +9,16 @@ import {
 import {
   type HistoryState,
   type SubtitleCue,
+  type SubtitleStylePreset,
+  SubtitleStylePresetSchema,
+  type SubtitleStyling,
   type SubtitleTrack,
   canRedo,
   canUndo,
   changeCueEndTime,
   changeCueStartTime,
   createCue,
+  createCustomStylePreset,
   createHistory,
   createTrack,
   deleteCue,
@@ -34,10 +38,50 @@ import {
   splitCue,
   undoHistory,
   updateCue,
+  updateTrackStyling,
 } from '@subly/subtitle-core';
 
 const DEFAULT_PROJECT_ID = 'subly-default-project';
+const CUSTOM_PRESETS_KEY = 'subly:custom-presets';
 const storage = new LocalProjectStorage();
+
+function loadCustomPresetsFromStorage(): SubtitleStylePreset[] {
+  if (typeof globalThis === 'undefined' || !('localStorage' in globalThis)) {
+    return [];
+  }
+  try {
+    const ls = globalThis.localStorage as unknown as {
+      getItem?: (k: string) => string | null;
+    };
+    if (typeof ls?.getItem !== 'function') return [];
+    const raw = ls.getItem(CUSTOM_PRESETS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((item) => SubtitleStylePresetSchema.safeParse(item))
+      .filter((r): r is { success: true; data: SubtitleStylePreset } => r.success)
+      .map((r) => r.data);
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomPresetsToStorage(presets: readonly SubtitleStylePreset[]): void {
+  if (typeof globalThis === 'undefined' || !('localStorage' in globalThis)) {
+    return;
+  }
+  try {
+    const ls = globalThis.localStorage as unknown as {
+      setItem?: (k: string, v: string) => void;
+    };
+    if (typeof ls?.setItem === 'function') {
+      ls.setItem(CUSTOM_PRESETS_KEY, JSON.stringify(presets));
+    }
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 export interface SubtitleStoreState {
   project: SublyProject;
@@ -51,6 +95,7 @@ export interface SubtitleStoreState {
   autosaveStatus: 'idle' | 'saving' | 'saved' | 'error';
   lastSavedAt: number | null;
   recoveryCandidate: SublyProject | null;
+  customPresets: SubtitleStylePreset[];
   error: string | null;
 
   checkForRecovery: (projectId?: string) => Promise<void>;
@@ -88,6 +133,10 @@ export interface SubtitleStoreState {
   setActiveTrackLanguage: (language: string) => void;
   toggleActiveTrackVisibility: () => void;
   duplicateActiveTrack: () => void;
+  updateActiveTrackStyling: (patch: Partial<SubtitleStyling>) => void;
+  applyPresetToActiveTrack: (preset: SubtitleStylePreset) => void;
+  saveCustomPreset: (name: string) => SubtitleStylePreset;
+  deleteCustomPreset: (presetId: string) => void;
 
   importSrtText: (srtText: string) => { imported: number; errors: number };
   exportActiveTrackSrt: () => string;
@@ -159,6 +208,7 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
     autosaveStatus: 'idle',
     lastSavedAt: null,
     recoveryCandidate: null,
+    customPresets: loadCustomPresetsFromStorage(),
     error: null,
 
     checkForRecovery: async (projectId = DEFAULT_PROJECT_ID) => {
@@ -528,6 +578,36 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
       }
     },
 
+    updateActiveTrackStyling: (patch) => {
+      const track = getActiveTrack();
+      if (!track || track.locked) return;
+      commitTracks(updateTrackStyling(get().project.tracks, track.id, patch));
+    },
+
+    applyPresetToActiveTrack: (preset) => {
+      const track = getActiveTrack();
+      if (!track || track.locked) return;
+      commitTracks(
+        updateTrackStyling(get().project.tracks, track.id, preset.styling)
+      );
+    },
+
+    saveCustomPreset: (name) => {
+      const track = getActiveTrack();
+      const styling = track?.styling ?? initialProject.tracks[0]!.styling;
+      const created = createCustomStylePreset(name, styling);
+      const nextPresets = [...get().customPresets, created];
+      saveCustomPresetsToStorage(nextPresets);
+      set({ customPresets: nextPresets });
+      return created;
+    },
+
+    deleteCustomPreset: (presetId) => {
+      const nextPresets = get().customPresets.filter((p) => p.id !== presetId);
+      saveCustomPresetsToStorage(nextPresets);
+      set({ customPresets: nextPresets });
+    },
+
     importSrtText: (srtText) => {
       const track = getActiveTrack();
       if (!track) return { imported: 0, errors: 0 };
@@ -564,6 +644,7 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
         autosaveStatus: 'idle',
         lastSavedAt: null,
         recoveryCandidate: null,
+        customPresets: loadCustomPresetsFromStorage(),
         error: null,
       });
     },

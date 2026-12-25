@@ -48,13 +48,35 @@ export const SubtitleCueSchema = z
 export type SubtitleCue = z.infer<typeof SubtitleCueSchema>;
 
 export const SubtitleStylingSchema = z.object({
-  fontFamily: z.string().min(1).default('Inter, system-ui, sans-serif'),
+  fontFamily: z
+    .string()
+    .min(1)
+    .default(
+      'Inter, "Noto Sans Sinhala", "Noto Sans Tamil", "Noto Sans JP", "Noto Sans KR", "Noto Sans SC", system-ui, sans-serif'
+    ),
   fontSizePx: z.number().int().min(12).max(72).default(22),
+  fontWeight: z
+    .enum(['normal', 'medium', 'semibold', 'bold', 'extrabold'])
+    .default('medium'),
+  italic: z.boolean().default(false),
+  underline: z.boolean().default(false),
+  textAlign: z.enum(['left', 'center', 'right']).default('center'),
+  letterSpacingPx: z.number().min(-2).max(12).default(0),
+  lineHeight: z.number().min(1).max(2.5).default(1.35),
   textColor: z.string().min(1).default('#ffffff'),
+  outlineColor: z.string().min(1).default('#000000'),
+  outlineThicknessPx: z.number().min(0).max(8).default(2),
+  shadowColor: z.string().min(1).default('#000000'),
+  shadowIntensity: z.number().min(0).max(1).default(0.65),
   backgroundColor: z.string().min(1).default('#000000'),
   backgroundOpacity: z.number().min(0).max(1).default(0.72),
-  position: z.enum(['bottom', 'top', 'middle']).default('bottom'),
-  outlineColor: z.string().min(1).default('#000000'),
+  position: z.enum(['bottom', 'top', 'middle', 'custom']).default('bottom'),
+  horizontalAlign: z.enum(['left', 'center', 'right']).default('center'),
+  verticalAlign: z.enum(['top', 'middle', 'bottom']).default('bottom'),
+  customXPercent: z.number().min(0).max(100).default(50),
+  customYPercent: z.number().min(0).max(100).default(88),
+  safeMarginXPercent: z.number().min(0).max(25).default(5),
+  safeMarginYPercent: z.number().min(0).max(25).default(6),
 });
 export type SubtitleStyling = z.infer<typeof SubtitleStylingSchema>;
 

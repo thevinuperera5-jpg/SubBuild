@@ -1,4 +1,5 @@
 export * from './formatter/srt-formatter.js';
+export * from './models/presets.js';
 export * from './models/subtitle.js';
 export * from './operations/cue-operations.js';
 export * from './operations/history.js';
