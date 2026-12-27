@@ -3,6 +3,7 @@ import type { VideoMetadata } from '@subly/shared';
 import { findActiveCuesAtTime } from '@subly/subtitle-core';
 import type { VideoImportInput } from '@subly/video-engine';
 import { AudioExtractionPanel } from '../features/audio-extraction/AudioExtractionPanel.js';
+import { ProjectDashboard } from '../features/project-management/ProjectDashboard.js';
 import { SubtitleEditor } from '../features/subtitle-editor/SubtitleEditor.js';
 import { SubtitleStylingPanel } from '../features/subtitle-styling/SubtitleStylingPanel.js';
 import { VideoImport } from '../features/video-import/VideoImport.js';
@@ -68,6 +69,12 @@ export function App(): React.ReactElement {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        <ProjectDashboard
+          onMediaRelinked={(metadata, input) => {
+            setActiveVideo(metadata);
+            setActiveInput(input);
+          }}
+        />
         <VideoPlayer
           video={activeVideo}
           overlayTracks={overlayTracks}

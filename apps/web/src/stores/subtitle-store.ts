@@ -2,9 +2,15 @@ import { create } from 'zustand';
 import type { VideoMetadata } from '@subly/shared';
 import {
   AutosaveController,
-  LocalProjectStorage,
+  IndexedDbProjectStorage,
+  type ProjectSummary,
   type SublyProject,
   createInitialProject,
+  duplicateProjectData,
+  exportProjectJson,
+  importProjectJson,
+  renameProjectData,
+  validateRelinkCandidate,
 } from '@subly/project-manager';
 import {
   type HistoryState,
@@ -43,7 +49,7 @@ import {
 
 const DEFAULT_PROJECT_ID = 'subly-default-project';
 const CUSTOM_PRESETS_KEY = 'subly:custom-presets';
-const storage = new LocalProjectStorage();
+const storage = new IndexedDbProjectStorage();
 
 function loadCustomPresetsFromStorage(): SubtitleStylePreset[] {
   if (typeof globalThis === 'undefined' || !('localStorage' in globalThis)) {
@@ -93,10 +99,31 @@ export interface SubtitleStoreState {
   searchQuery: string;
   searchMatchIndex: number;
   autosaveStatus: 'idle' | 'saving' | 'saved' | 'error';
+  autosaveIntervalMs: number;
+  hasUnsavedChanges: boolean;
   lastSavedAt: number | null;
   recoveryCandidate: SublyProject | null;
+  recentProjects: ProjectSummary[];
+  mediaRelinkWarning: string | null;
   customPresets: SubtitleStylePreset[];
   error: string | null;
+
+  refreshProjectList: () => Promise<void>;
+  createNewProject: (name?: string) => Promise<void>;
+  openProject: (id: string) => Promise<SublyProject | null>;
+  saveProjectNow: () => Promise<void>;
+  saveProjectAs: (name: string) => Promise<void>;
+  renameCurrentProject: (name: string) => Promise<void>;
+  duplicateCurrentProject: () => Promise<void>;
+  deleteProjectById: (id: string) => Promise<void>;
+  restoreProjectBackup: (id: string) => Promise<void>;
+  importProjectFromJson: (rawJson: string) => Promise<void>;
+  exportCurrentProjectJson: () => string;
+  setAutosaveIntervalMs: (ms: number) => void;
+  relinkMedia: (
+    candidate: VideoMetadata
+  ) => { compatible: boolean; warnings: string[] };
+  dismissMediaRelinkWarning: () => void;
 
   checkForRecovery: (projectId?: string) => Promise<void>;
   recoverProject: () => Promise<void>;
@@ -158,7 +185,11 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
     storage,
     debounceMs: 600,
     onSaved: (savedAt) => {
-      set({ autosaveStatus: 'saved', lastSavedAt: savedAt });
+      set({
+        autosaveStatus: 'saved',
+        hasUnsavedChanges: false,
+        lastSavedAt: savedAt,
+      });
     },
     onError: () => {
       set({ autosaveStatus: 'error' });
@@ -180,6 +211,7 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
       project: nextProject,
       history: nextHistory,
       autosaveStatus: 'saving',
+      hasUnsavedChanges: true,
       error: null,
       ...extra,
     });
@@ -206,10 +238,253 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
     searchQuery: '',
     searchMatchIndex: 0,
     autosaveStatus: 'idle',
+    autosaveIntervalMs: 600,
+    hasUnsavedChanges: false,
     lastSavedAt: null,
     recoveryCandidate: null,
+    recentProjects: [],
+    mediaRelinkWarning: null,
     customPresets: loadCustomPresetsFromStorage(),
     error: null,
+
+    refreshProjectList: async () => {
+      try {
+        const list = await storage.listProjects();
+        set({ recentProjects: list });
+      } catch (err) {
+        set({
+          error:
+            err instanceof Error ? err.message : 'Failed to list local projects.',
+        });
+      }
+    },
+
+    createNewProject: async (name) => {
+      await autosave.flush();
+      const fresh = createInitialProject({
+        name: name?.trim() || 'Untitled Subly Project',
+      });
+      await storage.saveProject(fresh);
+      set({
+        project: fresh,
+        history: createHistory(fresh.tracks),
+        selectedCueId: null,
+        playbackTimeMs: 0,
+        mediaRelinkWarning: null,
+        hasUnsavedChanges: false,
+        autosaveStatus: 'saved',
+        lastSavedAt: Date.now(),
+        error: null,
+      });
+      await get().refreshProjectList();
+    },
+
+    openProject: async (id) => {
+      try {
+        await autosave.flush();
+        const loaded = await storage.loadProject(id);
+        if (!loaded) {
+          set({ error: `Project "${id}" was not found locally.` });
+          return null;
+        }
+        const needsRelink =
+          loaded.videoRef !== null &&
+          (loaded.videoRef.sourceType === 'browser-file'
+            ? !loaded.videoRef.previewUrl
+            : false);
+
+        set({
+          project: loaded,
+          history: createHistory(loaded.tracks),
+          selectedCueId: loaded.tracks[0]?.cues[0]?.id ?? null,
+          playbackTimeMs: 0,
+          hasUnsavedChanges: false,
+          autosaveStatus: 'saved',
+          mediaRelinkWarning: needsRelink
+            ? `Original video "${loaded.videoRef?.name}" needs to be relinked from your device. All subtitle tracks and cues are preserved.`
+            : null,
+          error: null,
+        });
+        await get().checkForRecovery(loaded.id);
+        return loaded;
+      } catch (err) {
+        set({
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Failed to open local project.',
+        });
+        return null;
+      }
+    },
+
+    saveProjectNow: async () => {
+      const { project } = get();
+      set({ autosaveStatus: 'saving' });
+      try {
+        const toSave: SublyProject = {
+          ...project,
+          updatedAt: Date.now(),
+        };
+        await storage.saveProject(toSave);
+        await storage.clearRecoverySnapshot(toSave.id);
+        set({
+          project: toSave,
+          hasUnsavedChanges: false,
+          autosaveStatus: 'saved',
+          lastSavedAt: Date.now(),
+          error: null,
+        });
+        await get().refreshProjectList();
+      } catch (err) {
+        set({
+          autosaveStatus: 'error',
+          error:
+            err instanceof Error ? err.message : 'Failed to save project.',
+        });
+      }
+    },
+
+    saveProjectAs: async (name) => {
+      const copy = duplicateProjectData(get().project, name);
+      try {
+        await storage.saveProject(copy);
+        set({
+          project: copy,
+          history: createHistory(copy.tracks),
+          hasUnsavedChanges: false,
+          autosaveStatus: 'saved',
+          lastSavedAt: Date.now(),
+          error: null,
+        });
+        await get().refreshProjectList();
+      } catch (err) {
+        set({
+          autosaveStatus: 'error',
+          error:
+            err instanceof Error ? err.message : 'Failed to save project copy.',
+        });
+      }
+    },
+
+    renameCurrentProject: async (name) => {
+      try {
+        const renamed = renameProjectData(get().project, name);
+        set({ project: renamed, hasUnsavedChanges: true, autosaveStatus: 'saving' });
+        autosave.schedule(renamed);
+        await get().refreshProjectList();
+      } catch (err) {
+        set({
+          error:
+            err instanceof Error ? err.message : 'Failed to rename project.',
+        });
+      }
+    },
+
+    duplicateCurrentProject: async () => {
+      const copy = duplicateProjectData(get().project);
+      await storage.saveProject(copy);
+      set({
+        project: copy,
+        history: createHistory(copy.tracks),
+        hasUnsavedChanges: false,
+        autosaveStatus: 'saved',
+        lastSavedAt: Date.now(),
+      });
+      await get().refreshProjectList();
+    },
+
+    deleteProjectById: async (id) => {
+      await storage.deleteProject(id);
+      if (get().project.id === id) {
+        const remaining = await storage.listProjects();
+        if (remaining.length > 0 && remaining[0]) {
+          await get().openProject(remaining[0].id);
+        } else {
+          await get().createNewProject('Untitled Subly Project');
+        }
+      }
+      await get().refreshProjectList();
+    },
+
+    restoreProjectBackup: async (id) => {
+      const restored = await storage.restoreFromBackup(id);
+      if (!restored) {
+        set({ error: 'No backup found for this project.' });
+        return;
+      }
+      set({
+        project: restored,
+        history: createHistory(restored.tracks),
+        selectedCueId: restored.tracks[0]?.cues[0]?.id ?? null,
+        autosaveStatus: 'saved',
+        hasUnsavedChanges: false,
+        error: null,
+      });
+      await get().refreshProjectList();
+    },
+
+    importProjectFromJson: async (rawJson) => {
+      try {
+        const imported = importProjectJson(rawJson);
+        await storage.saveProject(imported);
+        const needsRelink =
+          imported.videoRef !== null && !imported.videoRef.previewUrl;
+        set({
+          project: imported,
+          history: createHistory(imported.tracks),
+          selectedCueId: imported.tracks[0]?.cues[0]?.id ?? null,
+          hasUnsavedChanges: false,
+          autosaveStatus: 'saved',
+          mediaRelinkWarning: needsRelink
+            ? `Original video "${imported.videoRef?.name}" needs to be relinked from your device.`
+            : null,
+          error: null,
+        });
+        await get().refreshProjectList();
+      } catch (err) {
+        set({
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Failed to import project file.',
+        });
+      }
+    },
+
+    exportCurrentProjectJson: () => exportProjectJson(get().project),
+
+    setAutosaveIntervalMs: (ms) => {
+      autosave.setDebounceMs(ms);
+      set({ autosaveIntervalMs: autosave.getDebounceMs() });
+    },
+
+    relinkMedia: (candidate) => {
+      const { project } = get();
+      const validation = validateRelinkCandidate(project.videoRef, candidate);
+      const nextProject: SublyProject = {
+        ...project,
+        videoRef: candidate,
+        videoDurationMs:
+          candidate.durationSeconds != null
+            ? Math.round(candidate.durationSeconds * 1000)
+            : project.videoDurationMs,
+        updatedAt: Date.now(),
+      };
+      set({
+        project: nextProject,
+        mediaRelinkWarning:
+          validation.warnings.length > 0
+            ? validation.warnings.join(' ')
+            : null,
+        hasUnsavedChanges: true,
+        autosaveStatus: 'saving',
+      });
+      autosave.schedule(nextProject);
+      return validation;
+    },
+
+    dismissMediaRelinkWarning: () => set({ mediaRelinkWarning: null }),
 
     checkForRecovery: async (projectId = DEFAULT_PROJECT_ID) => {
       const snapshot = await storage.loadRecoverySnapshot(projectId);
@@ -642,8 +917,12 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
         searchQuery: '',
         searchMatchIndex: 0,
         autosaveStatus: 'idle',
+        autosaveIntervalMs: 600,
+        hasUnsavedChanges: false,
         lastSavedAt: null,
         recoveryCandidate: null,
+        recentProjects: [],
+        mediaRelinkWarning: null,
         customPresets: loadCustomPresetsFromStorage(),
         error: null,
       });
