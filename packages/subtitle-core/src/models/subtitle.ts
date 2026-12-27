@@ -116,18 +116,32 @@ export const SubtitleProjectMetadataSchema = z.object({
   createdAt: z.number().int().nonnegative(),
   appVersion: z.string().default('0.1.0'),
   notes: z.string().optional(),
+  thumbnailDataUrl: z.string().nullable().default(null),
 });
 export type SubtitleProjectMetadata = z.infer<
   typeof SubtitleProjectMetadataSchema
 >;
 
+export const ProjectExportPreferencesSchema = z.object({
+  format: SubtitleFormatSchema.default('ass'),
+  includeStyling: z.boolean().default(true),
+});
+export type ProjectExportPreferences = z.infer<
+  typeof ProjectExportPreferencesSchema
+>;
+
 export const SubtitleProjectSchema = z.object({
   id: z.string().min(1),
+  schemaVersion: z.number().int().positive().default(1),
   name: z.string().min(1),
   videoRef: VideoMetadataSchema.nullable().default(null),
   videoDurationMs: z.number().int().nonnegative().nullable().default(null),
   tracks: z.array(SubtitleTrackSchema).min(1),
   activeTrackId: z.string().min(1),
+  exportPreferences: ProjectExportPreferencesSchema.default({
+    format: 'ass',
+    includeStyling: true,
+  }),
   metadata: SubtitleProjectMetadataSchema,
   updatedAt: z.number().int().nonnegative(),
 });
