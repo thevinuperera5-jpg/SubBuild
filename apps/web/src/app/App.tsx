@@ -6,6 +6,7 @@ import { AudioExtractionPanel } from '../features/audio-extraction/AudioExtracti
 import { ProjectDashboard } from '../features/project-management/ProjectDashboard.js';
 import { SubtitleEditor } from '../features/subtitle-editor/SubtitleEditor.js';
 import { SubtitleStylingPanel } from '../features/subtitle-styling/SubtitleStylingPanel.js';
+import { VideoExportDialog } from '../features/video-export/VideoExportDialog.js';
 import { VideoImport } from '../features/video-import/VideoImport.js';
 import {
   type StyledSubtitleLayer,
@@ -22,6 +23,7 @@ export function App(): React.ReactElement {
   );
 
   const tracks = useSubtitleStore((s) => s.project.tracks);
+  const activeTrackId = useSubtitleStore((s) => s.project.activeTrackId);
   const playbackTimeMs = useSubtitleStore((s) => s.playbackTimeMs);
   const subtitlesVisible = useSubtitleStore((s) => s.subtitlesVisible);
   const seekRequest = useSubtitleStore((s) => s.seekRequest);
@@ -98,6 +100,12 @@ export function App(): React.ReactElement {
           }}
         />
         <AudioExtractionPanel video={activeVideo} videoInput={activeInput} />
+        <VideoExportDialog
+          video={activeVideo}
+          videoInput={activeInput}
+          tracks={tracks}
+          activeTrackId={activeTrackId}
+        />
       </main>
     </div>
   );
