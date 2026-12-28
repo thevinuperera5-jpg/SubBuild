@@ -13,9 +13,12 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "@subly/shared": "workspace:*",
     "@subly/subtitle-core": "workspace:*",
-    "@subly/video-engine": "workspace:*"
+    "@subly/video-engine": "workspace:*",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
     "typescript": "^5.8.2",

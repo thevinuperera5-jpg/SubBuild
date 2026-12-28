@@ -39,6 +39,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@subly/export-engine':
+        specifier: workspace:*
+        version: link:../../packages/export-engine
       '@subly/project-manager':
         specifier: workspace:*
         version: link:../../packages/project-manager
@@ -135,6 +138,12 @@ importers:
 
   packages/export-engine:
     dependencies:
+      '@ffmpeg/ffmpeg':
+        specifier: ^0.12.15
+        version: 0.12.15
+      '@ffmpeg/util':
+        specifier: ^0.12.2
+        version: 0.12.2
       '@subly/shared':
         specifier: workspace:*
         version: link:../shared
@@ -144,6 +153,9 @@ importers:
       '@subly/video-engine':
         specifier: workspace:*
         version: link:../video-engine
+      zod:
+        specifier: ^3.24.2
+        version: 3.25.76
     devDependencies:
       typescript:
         specifier: ^5.8.2

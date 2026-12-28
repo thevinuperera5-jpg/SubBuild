@@ -9,6 +9,7 @@
     "build": "tauri build"
   },
   "dependencies": {
+    "@subly/export-engine": "workspace:*",
     "@subly/project-manager": "workspace:*",
     "@subly/shared": "workspace:*",
     "@subly/video-engine": "workspace:*"
