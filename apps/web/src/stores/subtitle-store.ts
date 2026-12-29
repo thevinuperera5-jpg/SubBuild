@@ -15,6 +15,7 @@ import {
 import {
   type HistoryState,
   type SubtitleCue,
+  type SubtitleFormat,
   type SubtitleStylePreset,
   SubtitleStylePresetSchema,
   type SubtitleStyling,
@@ -166,6 +167,21 @@ export interface SubtitleStoreState {
   deleteCustomPreset: (presetId: string) => void;
 
   importSrtText: (srtText: string) => { imported: number; errors: number };
+  importSubtitleTrack: (options: {
+    name: string;
+    language: string;
+    format: SubtitleFormat;
+    cues: SubtitleCue[];
+    styling?: Partial<SubtitleStyling>;
+  }) => void;
+  importSubtitleAsNewProject: (options: {
+    projectName: string;
+    trackName: string;
+    language: string;
+    format: SubtitleFormat;
+    cues: SubtitleCue[];
+    styling?: Partial<SubtitleStyling>;
+  }) => Promise<void>;
   exportActiveTrackSrt: () => string;
   clearError: () => void;
   resetStoreForTests: () => void;
@@ -894,6 +910,69 @@ export const useSubtitleStore = create<SubtitleStoreState>((set, get) => {
         selectedCueId: parsed.cues[0]?.id ?? null,
       });
       return { imported: parsed.cues.length, errors: parsed.errors.length };
+    },
+
+    importSubtitleTrack: (options) => {
+      const { project } = get();
+      const created = createTrack({
+        name: options.name,
+        language: options.language,
+        format: options.format,
+        cues: options.cues,
+      });
+      const trackWithStyle: SubtitleTrack = options.styling
+        ? {
+            ...created,
+            styling: { ...created.styling, ...options.styling },
+          }
+        : created;
+
+      const nextTracks = [...project.tracks, trackWithStyle];
+      commitTracks(nextTracks, {
+        project: {
+          ...project,
+          tracks: nextTracks,
+          activeTrackId: trackWithStyle.id,
+          updatedAt: Date.now(),
+        },
+        selectedCueId: trackWithStyle.cues[0]?.id ?? null,
+      });
+    },
+
+    importSubtitleAsNewProject: async (options) => {
+      await autosave.flush();
+      const fresh = createInitialProject({
+        name: options.projectName.trim() || 'Imported Subtitle Project',
+      });
+      const firstTrack = fresh.tracks[0]!;
+      const updatedTrack: SubtitleTrack = {
+        ...firstTrack,
+        name: options.trackName.trim() || firstTrack.name,
+        language: options.language.trim() || 'en',
+        format: options.format,
+        cues: options.cues,
+        ...(options.styling
+          ? { styling: { ...firstTrack.styling, ...options.styling } }
+          : {}),
+      };
+      const nextProject: SublyProject = {
+        ...fresh,
+        tracks: [updatedTrack],
+        updatedAt: Date.now(),
+      };
+      await storage.saveProject(nextProject);
+      set({
+        project: nextProject,
+        history: createHistory(nextProject.tracks),
+        selectedCueId: updatedTrack.cues[0]?.id ?? null,
+        playbackTimeMs: 0,
+        hasUnsavedChanges: false,
+        autosaveStatus: 'saved',
+        lastSavedAt: Date.now(),
+        mediaRelinkWarning: null,
+        error: null,
+      });
+      await get().refreshProjectList();
     },
 
     exportActiveTrackSrt: () => {

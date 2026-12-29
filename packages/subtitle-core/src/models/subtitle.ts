@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { VideoMetadataSchema } from '@subly/shared';
 
-export const SubtitleFormatSchema = z.enum(['srt', 'vtt', 'ass']);
+export const SubtitleFormatSchema = z.enum(['srt', 'vtt', 'ass', 'ssa']);
 export type SubtitleFormat = z.infer<typeof SubtitleFormatSchema>;
 
 export const SubtitleTrackTypeSchema = z.enum([

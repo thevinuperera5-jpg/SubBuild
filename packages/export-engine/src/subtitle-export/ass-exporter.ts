@@ -3,6 +3,8 @@ import type { SubtitleStyling, SubtitleTrack } from '@subly/subtitle-core';
 export interface AssExportOptions {
   playResX?: number;
   playResY?: number;
+  variant?: 'ass' | 'ssa';
+  includeStyleDefinitions?: boolean;
 }
 
 /**
@@ -84,10 +86,11 @@ export function serializeAss(
 ): string {
   const playResX = options.playResX ?? 1920;
   const playResY = options.playResY ?? 1080;
+  const variant = options.variant ?? 'ass';
+  const includeStyleDefinitions = options.includeStyleDefinitions ?? true;
   const s = track.styling;
 
   const fontName = extractPrimaryFontName(s.fontFamily);
-  // Scale CSS px (base ~1080p) cleanly for ASS PlayResY
   const assFontSize = Math.round((s.fontSizePx * playResY) / 480);
   const primaryColour = hexToAssColor(s.textColor, 1);
   const secondaryColour = primaryColour;
@@ -112,22 +115,41 @@ export function serializeAss(
   const marginX = Math.round((s.safeMarginXPercent / 100) * playResX);
   const marginV = Math.round((s.safeMarginYPercent / 100) * playResY);
 
-  const header = [
+  const header: string[] = [
     '[Script Info]',
     `Title: ${track.name}`,
-    'ScriptType: v4.00+',
+    `ScriptType: ${variant === 'ssa' ? 'v4.00' : 'v4.00+'}`,
     `PlayResX: ${playResX}`,
     `PlayResY: ${playResY}`,
     'WrapStyle: 0',
     'ScaledBorderAndShadow: yes',
     '',
-    '[V4+ Styles]',
-    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-    `Style: Default,${fontName},${assFontSize},${primaryColour},${secondaryColour},${outlineColour},${backColour},${bold},${italic},${underline},0,100,100,${s.letterSpacingPx},0,${borderStyle},${outline},${shadow},${alignment},${marginX},${marginX},${marginV},1`,
-    '',
-    '[Events]',
-    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
   ];
+
+  if (includeStyleDefinitions) {
+    if (variant === 'ssa') {
+      header.push(
+        '[V4 Styles]',
+        'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding',
+        `Style: Default,${fontName},${assFontSize},${primaryColour},${secondaryColour},${outlineColour},${backColour},${bold},${italic},${borderStyle},${outline},${shadow},${alignment},${marginX},${marginX},${marginV},0,1`,
+        ''
+      );
+    } else {
+      header.push(
+        '[V4+ Styles]',
+        'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+        `Style: Default,${fontName},${assFontSize},${primaryColour},${secondaryColour},${outlineColour},${backColour},${bold},${italic},${underline},0,100,100,${s.letterSpacingPx},0,${borderStyle},${outline},${shadow},${alignment},${marginX},${marginX},${marginV},1`,
+        ''
+      );
+    }
+  }
+
+  header.push(
+    '[Events]',
+    variant === 'ssa'
+      ? 'Format: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'
+      : 'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text'
+  );
 
   const posPrefix =
     s.position === 'custom'
@@ -137,8 +159,10 @@ export function serializeAss(
   const events = track.cues.map((cue) => {
     const start = formatAssTimestamp(cue.startMs);
     const end = formatAssTimestamp(cue.endMs);
+    const speaker = cue.speaker ?? '';
     const text = cue.text.replace(/\r?\n/g, '\\N');
-    return `Dialogue: 0,${start},${end},Default,,0,0,0,,${posPrefix}${text}`;
+    const prefix = variant === 'ssa' ? 'Marked=0' : '0';
+    return `Dialogue: ${prefix},${start},${end},Default,${speaker},0,0,0,,${posPrefix}${text}`;
   });
 
   return `${[...header, ...events].join('\n')}\n`;

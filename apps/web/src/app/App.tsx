@@ -5,6 +5,7 @@ import type { VideoImportInput } from '@subly/video-engine';
 import { AudioExtractionPanel } from '../features/audio-extraction/AudioExtractionPanel.js';
 import { ProjectDashboard } from '../features/project-management/ProjectDashboard.js';
 import { SubtitleEditor } from '../features/subtitle-editor/SubtitleEditor.js';
+import { SubtitleImportExportDialog } from '../features/subtitle-import-export/SubtitleImportExportDialog.js';
 import { SubtitleStylingPanel } from '../features/subtitle-styling/SubtitleStylingPanel.js';
 import { VideoExportDialog } from '../features/video-export/VideoExportDialog.js';
 import { VideoImport } from '../features/video-import/VideoImport.js';
@@ -86,6 +87,7 @@ export function App(): React.ReactElement {
           seekRequest={seekRequest}
         />
         <SubtitleEditor />
+        <SubtitleImportExportDialog />
         <SubtitleStylingPanel />
         <VideoImport
           onVideoImported={(metadata, input) => {
