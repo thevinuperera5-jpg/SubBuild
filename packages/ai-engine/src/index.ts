@@ -1,3 +1,5 @@
+export * from './providers/credential-storage.js';
+
 import type { SubtitleCue } from '@subly/subtitle-core';
 
 export interface TranscriptionRequest {
