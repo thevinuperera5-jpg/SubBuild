@@ -4,7 +4,6 @@ pub mod commands;
 pub fn run() {
     tauri::Builder::default()
         .manage(commands::media::AudioCancellationRegistry::default())
-        .manage(commands::export::ExportCancellationRegistry::default())
         .invoke_handler(tauri::generate_handler![
             commands::media::probe_video_metadata,
             commands::media::extract_audio_from_video,
@@ -18,15 +17,17 @@ pub fn run() {
             commands::projects::load_recovery_file,
             commands::projects::clear_recovery_file,
             commands::projects::load_backup_file,
-<<<<<<< HEAD
-            commands::export::detect_video_encoders,
-            commands::export::check_disk_space,
-            commands::export::render_video_with_subtitles,
-            commands::export::cancel_video_export
-=======
             commands::subtitles::save_subtitle_file,
-            commands::subtitles::read_subtitle_file
->>>>>>> 90de4d3 (PROFESSIONAL SUBTITLE IMPORT AND EXPORT ENGINE)
+            commands::subtitles::read_subtitle_file,
+            commands::settings::save_app_settings,
+            commands::settings::load_app_settings,
+            commands::settings::get_storage_usage,
+            commands::settings::clear_temp_files,
+            commands::settings::store_api_credential,
+            commands::settings::get_api_credential,
+            commands::settings::delete_api_credential,
+            commands::settings::clear_all_api_credentials,
+            commands::settings::list_api_credential_ids
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

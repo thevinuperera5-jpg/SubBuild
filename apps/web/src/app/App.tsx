@@ -1,9 +1,12 @@
 import * as React from 'react';
+import { Settings } from 'lucide-react';
 import type { VideoMetadata } from '@subly/shared';
 import { findActiveCuesAtTime } from '@subly/subtitle-core';
+import { Button } from '@subly/ui';
 import type { VideoImportInput } from '@subly/video-engine';
 import { AudioExtractionPanel } from '../features/audio-extraction/AudioExtractionPanel.js';
 import { ProjectDashboard } from '../features/project-management/ProjectDashboard.js';
+import { SettingsDashboard } from '../features/settings/SettingsDashboard.js';
 import { SubtitleEditor } from '../features/subtitle-editor/SubtitleEditor.js';
 import { SubtitleImportExportDialog } from '../features/subtitle-import-export/SubtitleImportExportDialog.js';
 import { SubtitleStylingPanel } from '../features/subtitle-styling/SubtitleStylingPanel.js';
@@ -22,6 +25,7 @@ export function App(): React.ReactElement {
   const [activeInput, setActiveInput] = React.useState<VideoImportInput | null>(
     null
   );
+  const [showSettings, setShowSettings] = React.useState(false);
 
   const tracks = useSubtitleStore((s) => s.project.tracks);
   const activeTrackId = useSubtitleStore((s) => s.project.activeTrackId);
@@ -68,10 +72,21 @@ export function App(): React.ReactElement {
               </p>
             </div>
           </div>
+
+          <Button
+            variant={showSettings ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setShowSettings((v) => !v)}
+            data-testid="toggle-settings-button"
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+            {showSettings ? 'Close Settings' : 'Settings'}
+          </Button>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
+        {showSettings && <SettingsDashboard />}
         <ProjectDashboard
           onMediaRelinked={(metadata, input) => {
             setActiveVideo(metadata);
